@@ -1,0 +1,28 @@
+{
+  "run_name": "ssl_bal_seed999",
+  "condition": "ssl_rfmid",
+  "encoder": "resnet18",
+  "device": "cuda",
+  "seed": 999,
+  "best_threshold": 0.78,
+  "threshold_metric": "balanced_acc",
+  "checkpoint_metric": "balanced_acc",
+  "test_metrics": {
+    "accuracy": 0.7921875,
+    "precision": 0.9559902200488998,
+    "recall": 0.7727272727272727,
+    "f1": 0.8546448087431694,
+    "balanced_acc": 0.8191994572591588,
+    "auc": 0.9021739130434783,
+    "pr_auc": 0.9703908676688753,
+    "loss": 0.32356125935912133,
+    "threshold": 0.78
+  },
+  "train_class_counts": {
+    "0": 401,
+    "1": 1519
+  },
+  "num_train_samples": 1920,
+  "best_classifier_path": "outputs\\ssl_bal_seed999\\ssl_rfmid\\best_classifier.pt",
+  "best_ssl_encoder_path": "outputs\\ssl_bal_seed999\\ssl_rfmid\\ssl\\best_ssl_encoder.pt"
+}

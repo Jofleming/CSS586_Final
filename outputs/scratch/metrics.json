@@ -1,0 +1,16 @@
+{
+  "condition": "scratch",
+  "encoder": "resnet18",
+  "device": "cuda",
+  "test_metrics": {
+    "loss": 0.1682276427745819,
+    "accuracy": 0.778125,
+    "f1": 0.8429203539823009,
+    "recall": 0.7529644268774703,
+    "auc": 0.9106394902955578
+  },
+  "train_class_counts": {
+    "0": 401,
+    "1": 1519
+  }
+}

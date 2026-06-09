@@ -1,0 +1,28 @@
+{
+  "run_name": "main_seed123",
+  "condition": "scratch",
+  "encoder": "resnet18",
+  "device": "cuda",
+  "seed": 123,
+  "best_threshold": 0.1,
+  "threshold_metric": "f1",
+  "checkpoint_metric": "auc",
+  "test_metrics": {
+    "accuracy": 0.790625,
+    "precision": 0.790625,
+    "recall": 1.0,
+    "f1": 0.8830715532286213,
+    "balanced_acc": 0.5,
+    "auc": 0.8292431125007373,
+    "pr_auc": 0.9486587612882382,
+    "loss": 0.5111640959978103,
+    "threshold": 0.1
+  },
+  "train_class_counts": {
+    "0": 401,
+    "1": 1519
+  },
+  "num_train_samples": 1920,
+  "best_classifier_path": "outputs\\main_seed123\\scratch\\best_classifier.pt",
+  "best_ssl_encoder_path": null
+}
