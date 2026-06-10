@@ -1,71 +1,83 @@
 # RFMiD Self-Supervised Retinal Classification
 
-This project studies whether **retinal-domain self-supervised pretraining** improves downstream retinal image classification on the **RFMiD** dataset.
+This repo has my final CSS 586 project on retinal image classification using the RFMiD dataset.
 
-The final implementation uses a controlled comparison between three initialization strategies:
+The basic idea behind the project was to test whether **self-supervised pretraining on retinal images** would help on a downstream retinal screening task. I compared that against two more standard starting points:
+
+- training from scratch
+- starting from ImageNet weights
+
+So the final comparison is between three versions of the same overall pipeline:
 
 - `scratch` — random initialization
 - `imagenet` — ImageNet-pretrained initialization
 - `ssl_rfmid` — SimCLR pretraining on RFMiD training images, followed by supervised fine-tuning
 
-The main downstream task is **binary normal-vs-abnormal retinal classification** using the `Disease_Risk` label from RFMiD.
+The downstream task is **binary normal-vs-abnormal retinal classification** using the `Disease_Risk` label in RFMiD.
 
 ---
 
-## Project goal
+## What this project is about
 
-The main research question is:
+The main question I wanted to answer was:
 
-> Does self-supervised pretraining on RFMiD training images improve downstream retinal classification compared with random initialization and ImageNet pretraining?
+> If a model first learns retinal structure from retinal images without labels, does that help once it is fine-tuned for retinal disease screening?
 
-This project is designed as a **controlled representation-learning study**:
-- the downstream task stays fixed
-- the encoder architecture stays fixed
-- the main thing that changes is the **source of initialization**
+I tried to keep the project as controlled as possible. The downstream task stays the same, the backbone stays the same, and the train/validation/test split stays the same. The main thing that changes is the **initialization strategy**.
 
----
-
-## Experimental setup
-
-### Dataset
-This project uses the **RFMiD Retinal Fundus Multi-Disease Image Dataset**.
-
-The binary task uses:
-
-- `Disease_Risk = 0` → normal
-- `Disease_Risk = 1` → abnormal
-
-### Three conditions
-The code evaluates three model conditions:
-
-1. **Scratch**
-   - ResNet encoder initialized randomly
-   - trained directly on RFMiD binary labels
-
-2. **ImageNet**
-   - ResNet encoder initialized from Torchvision ImageNet weights
-   - fine-tuned on the same RFMiD task
-
-3. **SSL-RFMiD**
-   - ResNet encoder first pretrained with **SimCLR**
-   - only RFMiD **training images** are used during pretraining
-   - labels are intentionally ignored during pretraining
-   - the pretrained encoder is then fine-tuned on the binary task
-
-### Self-supervised design
-For the SSL-RFMiD condition:
-
-- only the **training split** is used during SimCLR pretraining
-- the labels in `RFMiD_Training_Labels.csv` are loaded but **not used**
-- validation and test data are **never** used during pretraining
-
-This avoids leakage and keeps the setup fair.
+That made it easier to interpret the results. I was not trying to show that one totally different model architecture beat another totally different model architecture. I was trying to answer a narrower question: under the same setup, what changes if the encoder starts from scratch, from ImageNet, or from retinal self-supervised pretraining?
 
 ---
 
-## RFMiD directory layout
+## Dataset credit
 
-Place the Kaggle RFMiD dataset under a root directory with this structure:
+This project uses the **RFMiD retinal fundus dataset**.
+
+Kaggle dataset page used for this project:  
+[Retinal Disease Classification (Kaggle)](https://www.kaggle.com/datasets/andrewmvd/retinal-disease-classification/data)
+
+Kaggle uploader: **Andrew MVD**
+
+The dataset itself is based on the original RFMiD publication, so if you use this project or build on it, please also credit the RFMiD dataset paper in addition to the Kaggle page.
+
+---
+
+## What I used from RFMiD
+
+For this project, I used the official RFMiD split:
+
+- training set
+- validation set
+- test set
+
+I used the binary `Disease_Risk` label:
+
+- `0` = normal
+- `1` = abnormal
+
+I did **not** use the full multi-label disease setup as the main task. I thought about it early on, but for this project I wanted a cleaner experiment. The binary task made it much easier to compare initialization strategies without adding a bunch of extra moving parts.
+
+---
+
+## How the self-supervised part works
+
+For the `ssl_rfmid` condition, the encoder is first pretrained with **SimCLR** using only the RFMiD training images.
+
+Important detail:
+
+- only the training images are used during SSL pretraining
+- the labels are loaded from the training CSV, but ignored during that stage
+- validation and test images are **not** used during pretraining
+
+After that, the pretrained encoder is moved into the supervised classifier and fine-tuned on the binary task.
+
+So the project is really comparing three different starting points for the same downstream classification problem.
+
+---
+
+## Expected dataset layout
+
+The code expects the extracted dataset to look like this:
 
 ```text
 data/
@@ -83,19 +95,19 @@ data/
         └── RFMiD_Testing_Labels.csv
 ```
 
-The code expects the official RFMiD split:
-
-- training: `RFMiD_Training_Labels.csv`
-- validation: `RFMiD_Validation_Labels.csv`
-- test: `RFMiD_Testing_Labels.csv`
+So in practice, the code expects:
+- training images + training labels
+- validation images + validation labels
+- test images + test labels
 
 ---
 
 ## Environment setup
 
-### 1. Create a virtual environment
+I ran this locally on Windows with a virtual environment.
 
-### Windows PowerShell
+### Create a venv
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -108,12 +120,14 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 2. Install dependencies
+### Install dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Verify PyTorch sees your GPU
+### Check that PyTorch sees your GPU
+
 ```bash
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no gpu')"
 ```
@@ -122,12 +136,13 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 
 ## Smoke test
 
-Before training, run the smoke test to verify:
+Before running the actual experiments, I recommend doing the smoke test first.
 
-- CSV files are found
-- image folders exist
+This checks that:
+- the CSV files are found
+- the image folders exist
 - labels load correctly
-- image files can be opened
+- images can be opened
 
 ```bash
 python scripts/smoke_test.py --data-root /path/to/data
@@ -141,10 +156,30 @@ python scripts\smoke_test.py --data-root "C:\Users\jorda\Documents\mastersProjec
 
 ---
 
-## Running experiments
+## Main conditions
 
-## Quick sanity-check run
-This is useful to confirm the full pipeline works end to end.
+These are the three conditions used in the final comparison.
+
+### 1. Scratch
+- ResNet encoder starts from random weights
+- trained directly on RFMiD binary labels
+
+### 2. ImageNet
+- ResNet encoder starts from Torchvision ImageNet weights
+- fine-tuned on the same binary task
+
+### 3. SSL-RFMiD
+- ResNet encoder is first pretrained with SimCLR on RFMiD training images
+- labels are ignored during that stage
+- the encoder is then fine-tuned on the binary task
+
+---
+
+## Running the code
+
+## Sanity-check run
+
+This is the fastest way to confirm the full pipeline works end to end.
 
 ```bash
 python scripts/run_all.py \
@@ -159,7 +194,8 @@ python scripts/run_all.py \
 ---
 
 ## Main comparison
-This runs the full three-way comparison with the same backbone and downstream task.
+
+This is the main experiment used in the paper.
 
 ```bash
 python scripts/run_all.py \
@@ -178,15 +214,19 @@ python scripts/run_all.py \
   --seed 42
 ```
 
-Repeat with other seeds such as:
-
+Repeat that same run for:
 - `--seed 123`
 - `--seed 999`
 
+Those three runs are used for the main mean/std comparison.
+
 ---
 
-## SSL ablation: screening-oriented operating point
-This configuration tunes the SSL model toward **high recall / screening-style behavior**.
+## SSL operating-point runs
+
+One of the more interesting things in this project was that the SSL model behaved pretty differently depending on how the validation threshold was chosen.
+
+### F1-tuned SSL
 
 ```bash
 python scripts/run_all.py \
@@ -205,10 +245,11 @@ python scripts/run_all.py \
   --seed 42
 ```
 
----
+This version tends to act more like a screening model:
+- higher recall
+- more aggressive abnormal predictions
 
-## SSL ablation: balanced operating point
-This configuration tunes the SSL model toward **better class balance / higher precision**.
+### Balanced-accuracy-tuned SSL
 
 ```bash
 python scripts/run_all.py \
@@ -227,10 +268,20 @@ python scripts/run_all.py \
   --seed 42
 ```
 
+This version is more conservative:
+- better precision
+- better class balance
+- lower recall
+
 ---
 
-## Optional freeze ablation
-This can be used to test how long the encoder should stay frozen during fine-tuning.
+## Optional ablations
+
+I also ran a few smaller ablations to better understand the SSL branch.
+
+### Freeze-encoder ablation
+
+This tests how long the encoder should stay frozen during fine-tuning:
 
 ```bash
 python scripts/run_all.py \
@@ -249,11 +300,32 @@ python scripts/run_all.py \
   --seed 42
 ```
 
+### Longer fine-tuning
+
+I also tried 20 supervised epochs to see if just training longer helped:
+
+```bash
+python scripts/run_all.py \
+  --data-root /path/to/data \
+  --run-name ssl_f1_ft20_seed42 \
+  --conditions ssl_rfmid \
+  --encoder resnet18 \
+  --ssl-epochs 10 \
+  --finetune-epochs 20 \
+  --batch-size 64 \
+  --threshold-metric f1 \
+  --checkpoint-metric auc \
+  --freeze-encoder-epochs 2 \
+  --ssl-encoder-lr 5e-5 \
+  --ssl-head-lr 5e-4 \
+  --seed 42
+```
+
 ---
 
 ## Output structure
 
-The code writes outputs into:
+The code writes outputs into `outputs/` with one folder per run.
 
 ```text
 outputs/
@@ -282,30 +354,36 @@ outputs/
         ssl_history.png
 ```
 
-### Important files
+---
 
-#### `outputs/experiment_summary.csv`
-Global experiment log.  
-Each run appends one row per condition. This is the main file used to build result tables later.
+## Files that matter most
 
-#### `config.json`
-Condition-specific configuration used for that run.
+### `outputs/experiment_summary.csv`
+This is probably the most useful file once you start doing multiple runs.
 
-#### `metrics.json`
-Final test metrics and bookkeeping information for that condition.
+Each run appends a row here, which makes it easier to:
+- compare seeds
+- compute mean/std
+- build tables for the paper
+- keep track of thresholds and metrics
 
-#### `best_classifier.pt`
-Best supervised fine-tuned model checkpoint, selected using the validation metric specified by `--checkpoint-metric`.
+### `config.json`
+Settings used for a single condition in a single run.
 
-#### `best_ssl_encoder.pt`
-Best encoder checkpoint from SimCLR pretraining.
+### `metrics.json`
+Final test metrics for that condition.
+
+### `best_classifier.pt`
+Saved supervised model checkpoint.
+
+### `best_ssl_encoder.pt`
+Saved encoder from SimCLR pretraining.
 
 ---
 
-## Metrics
+## Metrics reported
 
 The project reports:
-
 - Accuracy
 - Precision
 - Recall
@@ -315,17 +393,33 @@ The project reports:
 - PR-AUC
 - Loss
 
-### Threshold tuning
-The binary decision threshold is selected on the **validation set**, not fixed at 0.5.
+Because RFMiD is imbalanced, I would not rely on accuracy by itself.
 
-Supported threshold-tuning strategies:
+One of the things that became clear while doing this project was that a model can look decent on one metric and still behave badly overall. That is a big reason balanced accuracy ended up mattering so much in the final analysis.
+
+---
+
+## Threshold tuning
+
+The final binary threshold is **not fixed at 0.5**.
+
+Instead, the code searches for a threshold on the validation split.
+
+Supported threshold objectives:
 - `f1`
 - `recall`
 - `balanced_acc`
 - `precision`
 
-### Checkpoint selection
-The best model checkpoint is selected by validation performance using:
+This ended up being one of the most important parts of the project. The SSL model in particular changed a lot depending on how the threshold was chosen.
+
+---
+
+## Checkpoint selection
+
+The best model checkpoint is selected using validation performance.
+
+Supported checkpoint metrics:
 - `auc`
 - `f1`
 - `recall`
@@ -334,92 +428,88 @@ The best model checkpoint is selected by validation performance using:
 
 ---
 
-## Implementation notes
+## Backbone and model notes
 
-### Backbone
-The default encoder is `resnet18`.
+Default encoder:
+- `resnet18`
 
-Supported backbones:
+Supported encoders:
 - `resnet18`
 - `resnet34`
 - `resnet50`
 
-### SimCLR details
+The final paper experiments were all done with **ResNet-18**, mostly because I wanted to keep the comparison controlled and manageable.
+
+---
+
+## What the SimCLR branch includes
+
 The SSL pipeline uses:
 - two-view augmentation
 - a projection head
 - NT-Xent contrastive loss
-- cosine learning-rate scheduling
+- cosine LR scheduling
 - mixed precision on CUDA when available
 
-### Fine-tuning
-The downstream classifier uses:
-- a binary classification head
-- BCEWithLogitsLoss
+The retinal augmentations were intentionally kept milder than a typical natural-image SimCLR setup, because aggressive crops or strong color changes can distort important retinal structure.
+
+---
+
+## What the supervised stage includes
+
+Fine-tuning uses:
+- a binary classifier head
+- `BCEWithLogitsLoss`
 - optional encoder freezing for the first few epochs
-- early stopping based on validation performance
-
-### Current project scope
-The main experiment is **binary normal-vs-abnormal classification**.
-
-The full 45-condition multi-label setup was intentionally not used as the main result because:
-- it is much more imbalanced
-- it adds extra complexity
-- it would make the initialization comparison harder to interpret
+- validation-based threshold tuning
+- checkpoint selection based on validation metrics
 
 ---
 
-## Recommended experiment order
+## Recommended run order
 
-If you are reproducing the final paper experiments, the best order is:
+If you want to reproduce the final paper experiments, this is the order I would use:
 
-1. **Main comparison across seeds**
-   - `main_seed42`
-   - `main_seed123`
-   - `main_seed999`
+### 1. Main comparison
+- `main_seed42`
+- `main_seed123`
+- `main_seed999`
 
-2. **SSL F1-tuned runs across seeds**
-   - `ssl_f1_seed42`
-   - `ssl_f1_seed123`
-   - `ssl_f1_seed999`
+### 2. SSL F1-tuned runs
+- `ssl_f1_seed42`
+- `ssl_f1_seed123`
+- `ssl_f1_seed999`
 
-3. **SSL balanced runs across seeds**
-   - `ssl_bal_seed42`
-   - `ssl_bal_seed123`
-   - `ssl_bal_seed999`
+### 3. SSL balanced-accuracy runs
+- `ssl_bal_seed42`
+- `ssl_bal_seed123`
+- `ssl_bal_seed999`
 
-4. Optional ablations
-   - freeze-encoder study
-   - longer fine-tuning runs
-
----
-
-## Practical interpretation
-
-The project is designed to answer two related questions:
-
-1. Does retinal-domain self-supervised pretraining help compared with scratch training and ImageNet transfer learning?
-2. How sensitive is the SSL-RFMiD model to downstream operating-point selection?
-
-In practice, the SSL model can be tuned toward:
-- **screening-style behavior** with higher recall
-- **more conservative behavior** with higher precision and better class balance
-
-That makes threshold and checkpoint selection an important part of the experiment.
+### 4. Optional ablations
+- freeze-encoder runs
+- longer fine-tuning runs
 
 ---
 
-## Summary
+## What the project ended up showing
 
-This project implements a controlled retinal representation-learning experiment using RFMiD.
+The short version is:
 
-It compares:
-- scratch training
-- ImageNet-pretrained transfer learning
-- retinal self-supervised pretraining with SimCLR
+- ImageNet was the strongest overall baseline
+- retinal self-supervised pretraining still helped compared with scratch
+- the SSL model was especially interesting because it could be pushed toward different behaviors depending on threshold tuning
+- in screening-style settings, the SSL model’s high recall was useful
+- in more conservative settings, balanced-accuracy tuning changed the tradeoff a lot
 
-The main contribution of the code is a reproducible experiment pipeline that:
-- keeps the downstream task fixed
-- changes only the initialization strategy
-- supports robust bookkeeping across seeds and ablations
-- logs enough information to build the final paper tables and plots
+---
+
+## Final note
+
+What I’m happiest with is that by the end it could:
+- run all three conditions cleanly
+- save metrics and plots automatically
+- support multi-seed comparisons
+- support targeted ablations
+- generate enough outputs to write the final paper from recorded runs instead of from memory
+
+If you use or build on this repo, please make sure to credit the RFMiD dataset and the Kaggle distribution page linked above.
